@@ -7,6 +7,8 @@ public class RecordRequest : IpcRequest
     public override string RequestType => "Record";
     public string Action { get; set; } = "status";
     public string? Name { get; set; }
+    /// <summary>With "start": draw the opt-in recording outline on the app's windows.</summary>
+    public bool ShowOutline { get; set; }
 }
 
 public class RecordResponse : IpcResponse

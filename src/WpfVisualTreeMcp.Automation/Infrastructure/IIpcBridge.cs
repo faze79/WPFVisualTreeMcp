@@ -12,7 +12,7 @@ public interface IIpcBridge
     Task<WindowResponse> WindowAsync(WindowRequest request);
     Task<PropertySubscription> ObservePropertyAsync(string elementHandle, string propertyName);
     Task UnwatchPropertyAsync(string watchId);
-    Task<RecordingState> RecordAsync(string action, string? name = null);
+    Task<RecordingState> RecordAsync(string action, string? name = null, bool showOutline = false);
     Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = 120000);
     Task<string?> AssertElementAsync(string elementHandle, string propertyName, string expectedValue);
     Task<DiagnosticReport> ReportAsync(string? rootHandle, int maxElements, int maxDepth, int maxFindings);

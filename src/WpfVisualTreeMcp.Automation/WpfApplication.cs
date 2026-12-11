@@ -145,6 +145,12 @@ public sealed partial class WpfApplication : IAsyncDisposable
         RunAsync(b => b.RevertPropertyAsync(all, null, propertyName), cancellationToken);
     public Task<RecordingState> StartRecordingAsync(string? name = null, CancellationToken cancellationToken = default) =>
         RunAsync(b => b.RecordAsync("start", name), cancellationToken);
+    /// <summary>
+    /// Starts a recording and, when <paramref name="showOutline"/> is true, draws a
+    /// non-interactive orange outline on the application's windows until it stops.
+    /// </summary>
+    public Task<RecordingState> StartRecordingAsync(string? name, bool showOutline, CancellationToken cancellationToken = default) =>
+        RunAsync(b => b.RecordAsync("start", name, showOutline), cancellationToken);
     public Task<RecordingState> StopRecordingAsync(CancellationToken cancellationToken = default) =>
         RunAsync(b => b.RecordAsync("stop"), cancellationToken);
     public Task<RecordingState> GetRecordingAsync(CancellationToken cancellationToken = default) =>

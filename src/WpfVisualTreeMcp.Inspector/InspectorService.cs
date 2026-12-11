@@ -204,6 +204,7 @@ public partial class InspectorService : IDisposable
     {
         if (!_isRunning) return;
         _isRunning = false;
+        _recorder.Dispose();
         _bindingAnalyzer.StopCapturingErrors();
         _ipcServer.Stop();
     }
@@ -340,7 +341,7 @@ public partial class InspectorService : IDisposable
     {
         return requestType switch
         {
-            "GetCapabilities" => new GetCapabilitiesResponse { CoordinatePointerInput = true, AutomationIdTargeting = true, AutomationIdOptionalResolution = true, AdvancedAutomation = true, PropertySubscriptions = true },
+            "GetCapabilities" => new GetCapabilitiesResponse { CoordinatePointerInput = true, AutomationIdTargeting = true, AutomationIdOptionalResolution = true, AdvancedAutomation = true, PropertySubscriptions = true, RecordingOutline = true },
             "ResolveAutomationId" => HandleResolveAutomationId(data),
             "Record" => HandleRecord(data),
             "AssertElement" => HandleAssertElement(data),
@@ -1193,6 +1194,9 @@ public partial class InspectorService : IDisposable
 
             if (request?.FullContent == true && mode == "screen")
                 throw new ArgumentException("Full-content capture is supported by render mode only.");
+            // Rendered captures show the application, not the opt-in recording outline.
+            // Screen mode copies desktop pixels as they are, outline included.
+            using var hiddenOutline = mode == "screen" ? null : _recorder.HideOutline();
             var (base64, width, height) = request?.FullContent == true
                 ? screenshotCapture.CaptureFullContent(element, maxWidth, maxHeight, captureToken)
                 : mode == "screen"

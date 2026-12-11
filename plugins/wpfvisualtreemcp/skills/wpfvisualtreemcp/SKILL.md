@@ -46,6 +46,8 @@ For a requested regression test, start `wpf_record(action="start")`, then perfor
 
 Stop recording, inspect `wpf_get_recording`, then use `wpf_export_test(format="xunit")`. Save its file-name/content map in a new directory. The generated test runs with `WPF_TEST_APP` and `WPFINSPECT_PATH` set to absolute executable paths, then `dotnet test`; it starts a fresh app. Verify that test before reporting the workflow reproducible. CLI equivalents are `record start|stop|status|clear`, `get-recording`, `assert`, `replay --file`, and `export-test --format xunit --out NEW_DIRECTORY`.
 
+When a person is watching the app and physical input is recorded, `wpf_record(action="start", show_outline=true)` (CLI `record start --outline`) draws an orange outline on its windows until stop/clear as a do-not-touch reminder; it is off by default, absent from rendered screenshots and visible in `mode="screen"` ones.
+
 Recordings live in the inspected process and vanish when it exits. Export before clearing; input values are plain text. Selectors use exact identities and reject missing/ambiguous controls. Do not replace a failed selector with a stale handle or arbitrary first match. Version 1 is linear, limited to 100 steps/512 KiB; replay has a maximum 120-second deadline and stops at the first failure without undoing earlier actions. Physical input still requires the interactive desktop and app gesture support. Inspect explicit assertions and application state when replaying; input delivery alone does not prove the intended result.
 
 ## Connection failures

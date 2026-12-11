@@ -47,10 +47,19 @@ public partial class InspectorBridge : IIpcBridge
 
     protected virtual Exception CreateException(string message) => new WpfAutomationException(message);
 
-    public async Task<RecordingState> RecordAsync(string action, string? name = null)
+    public async Task<RecordingState> RecordAsync(string action, string? name = null, bool showOutline = false)
     {
-        var response = await SendRequestAsync<RecordRequest, RecordResponse>(EnsureConnected().ProcessId,
-            new RecordRequest { Action = action, Name = name });
+        var processId = EnsureConnected().ProcessId;
+        if (showOutline)
+        {
+            if (action != "start") throw CreateException("The recording outline can only be requested when starting a recording.");
+            // Older Inspectors ignore unknown fields and would record without the outline.
+            var capabilities = await SendRequestAsync<GetCapabilitiesRequest, GetCapabilitiesResponse>(processId, new GetCapabilitiesRequest());
+            if (!capabilities.Success || !capabilities.RecordingOutline)
+                throw CreateException("The attached app has an older Inspector without the recording outline. Restart the app and reattach using the updated server, or start the recording without the outline.");
+        }
+        var response = await SendRequestAsync<RecordRequest, RecordResponse>(processId,
+            new RecordRequest { Action = action, Name = name, ShowOutline = showOutline });
         if (!response.Success || response.State == null) throw CreateException(response.Error ?? "Recording unavailable.");
         return response.State;
     }

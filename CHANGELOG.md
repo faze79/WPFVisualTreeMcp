@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in recording outline: `wpf_record(action="start", show_outline=true)`,
+  CLI `record start --outline` and SDK `StartRecordingAsync(name, showOutline: true)`
+  draw a non-interactive orange outline on the app's WPF windows until the
+  recording stops or is cleared. It is off by default, excluded from tree
+  traversal and hidden in rendered screenshots; screen-mode captures show it.
+  Based on #24 by @gaoshang212.
+
 ### Fixed
 
 - Element searches now discover open context menus and expanded submenus through

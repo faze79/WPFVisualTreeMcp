@@ -35,7 +35,7 @@ public static class CliRunner
     /// <summary>Options that never take a value (presence alone is meaningful).</summary>
     private static readonly HashSet<string> KnownFlags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "auto-inject", "compact", "verbose", "physical", "horizontal", "visible-only", "full-content", "all", "help", "h", "check", "status",
+        "auto-inject", "compact", "verbose", "physical", "horizontal", "visible-only", "full-content", "outline", "all", "help", "h", "check", "status",
     };
 
     private static string Exe =>
@@ -120,7 +120,7 @@ public static class CliRunner
                     await AttachAsync(processManager, cli, false);
                     var action = cli.GetStringOrNull("action")
                         ?? (args.Length > 1 && !args[1].StartsWith('-') ? args[1] : "status");
-                    WriteJson(await bridge.RecordAsync(action, cli.GetStringOrNull("name")), cli);
+                    WriteJson(await bridge.RecordAsync(action, cli.GetStringOrNull("name"), cli.Flags.Contains("outline")), cli);
                     break;
                 }
 
@@ -758,9 +758,10 @@ TYPICAL WORKFLOW
                       + "  Aggregate current binding/validation errors and UI state counts.\n"
                       + "  Defaults: 500 elements, depth 25, 100 findings. Reports truncation.\n"
                       + "  Recent binding traces are process-wide history; state counts are not defects.",
-            "record" => "record start|stop|status|clear --pid <id> [--name N]\n"
+            "record" => "record start|stop|status|clear --pid <id> [--name N] [--outline]\n"
                       + "  Record sequential actions, finds, successful waits and assertions using stable selectors.\n"
-                      + "  Storage lives in the target process. Stop/export before clear. Limit: 100 steps.",
+                      + "  Storage lives in the target process. Stop/export before clear. Limit: 100 steps.\n"
+                      + "  start --outline draws an orange outline on the app's windows until stop/clear (default off).",
             "get-recording" => "get-recording --pid <id> [--out workflow.json]\n"
                       + "  Return recording state or save workflow JSON to a new file.",
             "assert" => "assert --pid <id> (--handle H | --automation-id ID [--root H]) --property P --expected V\n"

@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using WpfVisualTreeMcp.Shared;
 using WpfVisualTreeMcp.Shared.Ipc;
 using WpfVisualTreeMcp.Shared.Models;
@@ -9,17 +12,24 @@ using WpfVisualTreeMcp.Shared.Models;
 namespace WpfVisualTreeMcp.Inspector;
 
 /// <summary>Accessed on the Dispatcher while the interaction gate is held.</summary>
-internal sealed class WorkflowRecorder
+internal sealed class WorkflowRecorder : IDisposable
 {
     private volatile bool _active;
     internal bool Active { get => _active; private set => _active = value; }
     private RecordedWorkflow? _workflow;
     private readonly TreeWalker _walker;
+    private RecordingIndicator? _indicator;
     internal StableSelectors Selectors { get; } = new();
 
-    internal WorkflowRecorder(TreeWalker walker) => _walker = walker;
+    private readonly Func<IEnumerable<Window>>? _outlineWindows;
 
-    internal RecordingState Control(string action, string? name)
+    internal WorkflowRecorder(TreeWalker walker, Func<IEnumerable<Window>>? outlineWindows = null)
+    {
+        _walker = walker;
+        _outlineWindows = outlineWindows;
+    }
+
+    internal RecordingState Control(string action, string? name, bool showOutline = false)
     {
         switch (action)
         {
@@ -28,14 +38,15 @@ internal sealed class WorkflowRecorder
                 if (name?.Length > 200) throw new ArgumentException("Recording name must not exceed 200 characters.");
                 _workflow = new RecordedWorkflow { Name = name ?? "Recorded workflow" };
                 Active = true;
+                SetOutline(showOutline);
                 break;
-            case "stop": Active = false; break;
-            case "clear": Active = false; _workflow = null; break;
+            case "stop": Active = false; SetOutline(false); break;
+            case "clear": Active = false; _workflow = null; SetOutline(false); break;
             case "status": break;
             default: throw new ArgumentException("Record action must be start, stop, status or clear.");
         }
         // A copy keeps serialization on the pipe worker independent of later edits.
-        return new RecordingState { Active = Active, Workflow = _workflow == null ? null : IpcSerializer.Deserialize<RecordedWorkflow>(IpcSerializer.Serialize(_workflow)) };
+        return new RecordingState { Active = Active, Outline = _indicator != null, Workflow = _workflow == null ? null : IpcSerializer.Deserialize<RecordedWorkflow>(IpcSerializer.Serialize(_workflow)) };
     }
 
     internal WorkflowStep Prepare(string action, JsonElement data)
@@ -68,4 +79,37 @@ internal sealed class WorkflowRecorder
     }
 
     internal void Commit(WorkflowStep step) => _workflow!.Steps.Add(step);
+
+    /// <summary>Removes the outline until the result is disposed; null when there is none.</summary>
+    internal IDisposable? HideOutline() => _indicator?.Suspend();
+
+    // Opt-in and cosmetic: the outline exists only while a recording that asked
+    // for it is active, and a failure to draw it never fails the recording.
+    private void SetOutline(bool show)
+    {
+        try
+        {
+            if (!show)
+            {
+                Interlocked.Exchange(ref _indicator, null)?.Dispose();
+                return;
+            }
+            if (_indicator != null) return;
+            var indicator = new RecordingIndicator(message => System.Diagnostics.Trace.WriteLine(message), Colors.Orange, _outlineWindows);
+            indicator.Start();
+            _indicator = indicator;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Recording outline unavailable: " + ex.Message);
+        }
+    }
+
+    // Inspector shutdown may call this from a pipe worker; the indicator
+    // marshals its own cleanup to the UI thread.
+    public void Dispose()
+    {
+        Active = false;
+        Interlocked.Exchange(ref _indicator, null)?.Dispose();
+    }
 }
