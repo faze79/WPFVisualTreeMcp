@@ -207,6 +207,10 @@ await app.StopRecordingAsync();
 var files = await app.ExportTestAsync(); // filename -> file contents; write to a new directory
 ```
 
+`StartRecordingAsync(name, showOutline: true)` draws a non-interactive orange
+outline on the application's windows until the recording stops or is cleared.
+It is off by default and is not part of rendered screenshots.
+
 Exported xUnit tests reference this package, start a fresh app using `WPF_TEST_APP`,
 attach, replay and terminate only that test-owned process. C# property waits and
 custom predicates run in the test process and are not serialized into recordings;
@@ -218,7 +222,7 @@ property subscriptions remain C# test setup/teardown, not recorded workflow step
 Install from nuget.org in your test project:
 
 ```powershell
-dotnet add YourTests.csproj package WpfVisualTreeMcp.Automation --version 0.20.0
+dotnet add YourTests.csproj package WpfVisualTreeMcp.Automation --version 0.21.0
 ```
 
 The Inspector and native bootstrapper are included. Cross-architecture injection

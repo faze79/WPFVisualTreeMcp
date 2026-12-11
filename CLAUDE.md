@@ -141,6 +141,10 @@ Target WPF Application (.NET Framework)
   calls and uses the interaction gate for recordable calls. Replay holds the gate
   for the sequence while leaving other inspection queries available. It yields
   at Dispatcher Background priority between steps; explicit waits handle app async work.
+- The recording outline (`RecordingIndicator`) is opt-in per recording
+  (`show_outline` / `--outline`); an idle Inspector must never change the target
+  app's appearance. Its adorner is excluded from tree traversal and removed for
+  the duration of render/full-content screenshots; screen mode shows it.
 - `scripts/test_workflow.py --server <exe> --sample <exe> [--gestures]` records
   through MCP/CLI, verifies export equality, compiles the generated xUnit project,
   and replays in a fresh app. The optional gesture path requires the interactive desktop.
@@ -167,7 +171,9 @@ The Inspector strips UTF-8 BOM (0xEF 0xBB 0xBF) before JSON parsing to prevent d
 - Traverses standard visual children via `VisualTreeHelper`
 - Also enumerates `AdornerLayer` adorners (e.g., Fluent.Ribbon Backstage)
 - Traverses into `Popup` child elements (separate visual trees)
-- `FindElements` searches across ALL open windows when no `root_handle` given
+- `FindElements` searches across ALL open windows when no `root_handle` given, plus
+  independent presentation roots on the UI thread (open ContextMenus, submenus);
+  roots can overlap, so every multi-root traversal keeps a visited set
 - Query filters (AND semantics): `type_name` (partial), `element_name` (x:Name substring),
   `text` (visible text content — button captions, TextBlock text, window title, tooltip,
   AutomationProperties.Name; aggregated from shallow descendants), `property_filter`

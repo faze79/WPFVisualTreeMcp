@@ -17,11 +17,15 @@
 
 [Watch the animated demo directly](docs/assets/demo-drag-touch.gif?raw=true).
 
-**New in [v0.20.0](https://github.com/faze79/WPFVisualTreeMcp/releases/tag/v0.20.0):**
-Verified support for **WPF on .NET 9, .NET 10 and .NET Framework 4.8.1**, on both
-x86 and x64. CI exercises automatic injection and self-hosting across all six
-supported target frameworks, plus the installed C# SDK from .NET 8, 9 and 10 test
-projects. The x86 injection helper can also use .NET 9 or 10 when .NET 8 is absent.
+**New in [v0.21.0](https://github.com/faze79/WPFVisualTreeMcp/releases/tag/v0.21.0):**
+Element searches and waits now find **open context menus and expanded submenus**,
+which WPF hosts outside the window's visual tree. Recordings can show an **opt-in
+orange outline** on the app's windows (`show_outline=true` / `record start --outline`)
+as a do-not-touch reminder while physical input is captured; it is off by default
+and never appears in rendered screenshots.
+
+WPF targets on **.NET 8, 9 and 10 and .NET Framework 4.7.2, 4.8 and 4.8.1** are
+supported on both x86 and x64, with automatic injection or self-hosting.
 
 The [`WpfVisualTreeMcp.Automation` C# SDK](https://www.nuget.org/packages/WpfVisualTreeMcp.Automation)
 drives virtualized DataGrids/TreeViews, waits for controls, manages WPF windows and
@@ -74,7 +78,7 @@ release, including actual runtime-version checks. Framework 4.x target builds ru
 on the installed 4.8.1 runtime, since those runtimes update in place.
 
 ```powershell
-dotnet add package WpfVisualTreeMcp.Automation --version 0.20.0
+dotnet add package WpfVisualTreeMcp.Automation --version 0.21.0
 ```
 
 ```csharp
@@ -225,10 +229,10 @@ Download the latest release from [GitHub Releases](https://github.com/faze79/Wpf
 #### Desktop extension (MCPB)
 
 Clients that support MCP bundles can import
-[`WpfVisualTreeMcp-v0.20.0-win-x64.mcpb`](https://github.com/faze79/WPFVisualTreeMcp/releases/download/v0.20.0/WpfVisualTreeMcp-v0.20.0-win-x64.mcpb).
+[`WpfVisualTreeMcp-v0.21.0-win-x64.mcpb`](https://github.com/faze79/WPFVisualTreeMcp/releases/download/v0.21.0/WpfVisualTreeMcp-v0.21.0-win-x64.mcpb).
 This Windows x64 bundle includes the server runtime and a self-contained x86
 injection helper. A smaller
-[`compact` bundle](https://github.com/faze79/WPFVisualTreeMcp/releases/download/v0.20.0/WpfVisualTreeMcp-v0.20.0-win-x64-compact.mcpb)
+[`compact` bundle](https://github.com/faze79/WPFVisualTreeMcp/releases/download/v0.21.0/WpfVisualTreeMcp-v0.21.0-win-x64-compact.mcpb)
 provides the same tools with a reduced runtime for catalogs with upload limits.
 Update either bundle through the client's extension UI. See the
 [MCPB guide](docs/MCPB.md) for requirements, packaging and verification.
@@ -381,7 +385,7 @@ Prerequisites for this installation method:
   the x86 .NET 8 runtime as well.
 
 From the repository root, register the local marketplace and install the plugin.
-You can also download `WpfVisualTreeMcp-v0.20.0-codex-plugin.zip` from
+You can also download `WpfVisualTreeMcp-v0.21.0-codex-plugin.zip` from
 [GitHub Releases](https://github.com/faze79/WPFVisualTreeMcp/releases/latest),
 extract it, and run these commands from the extracted root:
 
@@ -561,7 +565,7 @@ For detailed architecture documentation, see [docs/ARCHITECTURE.md](docs/ARCHITE
 | `wpf_find_elements_deep` | Same query filters without result limit, across all windows including adorners/popups |
 | `wpf_capture_screenshot` | Capture a screenshot of the window or element (returns image); `mode='screen'` includes popups and menus; `full_content=true` with render mode captures scrollable content |
 | `wpf_report` | Aggregate current binding/validation errors, UI state counts and recent binding traces, with explicit scan limits and coverage |
-| `wpf_record` / `wpf_get_recording` | Start, stop, inspect or clear a workflow recording with stable selectors |
+| `wpf_record` / `wpf_get_recording` | Start, stop, inspect or clear a workflow recording with stable selectors; `show_outline=true` on start draws an opt-in orange outline on the app's windows while recording |
 | `wpf_assert` | Assert a dependency-property value; successful assertions are included in active recordings |
 | `wpf_replay` | Replay a workflow against a fresh app, stopping at the first failed step |
 | `wpf_export_test` | Export a stopped recording as a runnable xUnit project or workflow JSON |

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-11
+
 ### Added
 
 - Opt-in recording outline: `wpf_record(action="start", show_outline=true)`,
@@ -14,14 +16,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   draw a non-interactive orange outline on the app's WPF windows until the
   recording stops or is cleared. It is off by default, excluded from tree
   traversal and hidden in rendered screenshots; screen-mode captures show it.
-  Based on #24 by @gaoshang212.
+  Based on [#24](https://github.com/faze79/WPFVisualTreeMcp/pull/24) by @gaoshang212.
 
 ### Fixed
 
 - Element searches now discover open context menus and expanded submenus through
   independent WPF presentation roots on the Inspector's UI thread. Ordinary and
   deep searches deduplicate overlapping popup subtrees before applying result
-  limits; explicit root handles retain their subtree scope.
+  limits; explicit root handles retain their subtree scope. Thanks to @gaoshang212
+  ([#25](https://github.com/faze79/WPFVisualTreeMcp/pull/25)).
+- `wpf_wait_for_element` visits each element once per poll when an open popup is
+  reachable both from its window and from its own presentation root.
+- Unscoped `wpf_find_elements_deep` reports `truncated` accurately instead of
+  always returning `false`.
+
+### Compatibility
+
+- MCP tools, CLI commands and workflow JSON are unchanged apart from the optional
+  `show_outline` / `--outline` argument and the `outline` field in recording state.
+  Requesting the outline from an Inspector older than 0.21.0 fails before the
+  recording starts; restart the target app to load the new Inspector.
 
 ## [0.20.0] - 2026-10-25
 

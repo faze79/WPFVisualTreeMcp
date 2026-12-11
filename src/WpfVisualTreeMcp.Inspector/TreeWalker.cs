@@ -430,16 +430,22 @@ public class TreeWalker
     /// </summary>
     public (string Handle, string TypeName)? FindFirstMatch(FindCriteria criteria, DependencyObject? searchRoot = null)
     {
+        // Roots can overlap (a popup is reachable from its window and from its own
+        // presentation root); visit each element once per poll.
+        var visited = new HashSet<DependencyObject>();
         foreach (var root in searchRoot == null ? GetAllSearchRoots() : new List<DependencyObject> { searchRoot })
         {
-            var hit = FindFirstMatchRecursive(root, criteria);
+            var hit = FindFirstMatchRecursive(root, criteria, visited);
             if (hit != null) return hit;
         }
         return null;
     }
 
-    private (string Handle, string TypeName)? FindFirstMatchRecursive(DependencyObject element, FindCriteria criteria)
+    private (string Handle, string TypeName)? FindFirstMatchRecursive(DependencyObject element, FindCriteria criteria,
+        HashSet<DependencyObject> visited)
     {
+        if (!visited.Add(element)) return null;
+
         if (criteria.VisibleOnly && element is UIElement ui && !ui.IsVisible && element is not Popup)
         {
             return null;
@@ -453,7 +459,7 @@ public class TreeWalker
 
         foreach (var child in GetAllVisualChildren(element))
         {
-            var hit = FindFirstMatchRecursive(child, criteria);
+            var hit = FindFirstMatchRecursive(child, criteria, visited);
             if (hit != null) return hit;
         }
         return null;

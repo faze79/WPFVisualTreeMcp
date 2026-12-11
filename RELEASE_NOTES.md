@@ -1,5 +1,36 @@
 # Release Notes
 
+## v0.21.0 — Context-menu discovery and opt-in recording outline (2026-12-11)
+
+Unscoped `wpf_find_elements`, `wpf_find_elements_deep`, `wpf_wait_for_element`,
+AutomationId targeting and recorded selectors now see open context menus and
+expanded submenus. WPF hosts these in their own presentation roots outside
+`Application.Windows`, so they were previously invisible to searches. Open the
+menu first (for example with a right click), then search by type, text or
+AutomationId. Overlapping roots are deduplicated before result limits apply, and
+searches scoped with `root_handle` keep their subtree scope. Thanks to
+@gaoshang212 for [PR #25](https://github.com/faze79/WPFVisualTreeMcp/pull/25).
+
+`wpf_record(action="start", show_outline=true)`, CLI `record start --outline` and
+SDK `StartRecordingAsync(name, showOutline: true)` draw a non-interactive orange
+outline on the app's WPF windows until the recording stops or is cleared — a
+reminder not to touch the mouse or keyboard while physical input is recorded.
+It is off by default: inspection alone never changes the application's
+appearance. The outline is excluded from tree traversal and snapshots and is
+hidden while `render` and full-content screenshots are taken; `screen` mode
+copies desktop pixels and shows it. If it cannot be drawn, the recording still
+starts. The outline is by @gaoshang212
+([PR #24](https://github.com/faze79/WPFVisualTreeMcp/pull/24)), made opt-in in
+[PR #27](https://github.com/faze79/WPFVisualTreeMcp/pull/27).
+
+The outline covers custom WPF title bars but not native title bars, nonactivating
+helper windows or window templates without an adorner decorator. Requesting it
+from an Inspector older than 0.21.0 fails before recording starts.
+
+Update each CLI/portable installation with `update`, verify `update --status`,
+and restart MCP clients and previously inspected apps so they load the new
+Inspector. Refresh/reinstall the Codex plugin separately to update its skill.
+
 ## v0.16.0 — Repeatable workflows, diagnostics and compatibility (2026-10-19)
 
 Record a workflow, add explicit property assertions and waits, then export a
