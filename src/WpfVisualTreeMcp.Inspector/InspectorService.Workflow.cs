@@ -72,7 +72,7 @@ public partial class InspectorService
     private IpcResponse HandleRecord(JsonElement data)
     {
         var request = IpcSerializer.DeserializeRequestData<RecordRequest>(data)!;
-        return new RecordResponse { RequestId = request.RequestId, State = _recorder.Control(request.Action, request.Name) };
+        return new RecordResponse { RequestId = request.RequestId, State = _recorder.Control(request.Action, request.Name, request.ShowOutline) };
     }
 
     private IpcResponse HandleAssertElement(JsonElement data)

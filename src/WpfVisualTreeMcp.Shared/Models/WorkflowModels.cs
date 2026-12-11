@@ -31,6 +31,8 @@ public class RecordedWorkflow
 public class RecordingState
 {
     public bool Active { get; set; }
+    /// <summary>True while the opt-in recording outline is drawn on the app's windows.</summary>
+    public bool Outline { get; set; }
     public RecordedWorkflow? Workflow { get; set; }
 }
 

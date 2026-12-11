@@ -26,8 +26,8 @@ public class WpfTools
     }
 
     [McpServerTool]
-    [Description("Start/stop/status/clear a linear workflow recording in the attached app. Captures subsequent input actions (including drag/touch), finds, successful waits and assertions using stable selectors. Stop and export before clearing. Recording persists across CLI invocations until the target exits; values are stored as plain text. Calls must be sequential while recording. The Inspector outline is red and turns orange while recording.")]
-    public Task<RecordingState> WpfRecord(string action, string? name = null) => _ipcBridge.RecordAsync(action, name);
+    [Description("Start/stop/status/clear a linear workflow recording in the attached app. Captures subsequent input actions (including drag/touch), finds, successful waits and assertions using stable selectors. Stop and export before clearing. Recording persists across CLI invocations until the target exits; values are stored as plain text. Calls must be sequential while recording. With action=start, show_outline=true draws a non-interactive orange outline on the app's windows until stop/clear (default off; hidden in rendered screenshots, visible in screen-mode ones).")]
+    public Task<RecordingState> WpfRecord(string action, string? name = null, bool show_outline = false) => _ipcBridge.RecordAsync(action, name, show_outline);
 
     [McpServerTool]
     [Description("Get the current recording state and versioned workflow JSON, with stable selectors instead of session handles.")]

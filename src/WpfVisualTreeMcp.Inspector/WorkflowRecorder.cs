@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -16,19 +18,18 @@ internal sealed class WorkflowRecorder : IDisposable
     internal bool Active { get => _active; private set => _active = value; }
     private RecordedWorkflow? _workflow;
     private readonly TreeWalker _walker;
-    private bool _inspectorRunning;
     private RecordingIndicator? _indicator;
     internal StableSelectors Selectors { get; } = new();
 
-    internal WorkflowRecorder(TreeWalker walker) => _walker = walker;
+    private readonly Func<IEnumerable<Window>>? _outlineWindows;
 
-    internal void ShowInspectionOutline()
+    internal WorkflowRecorder(TreeWalker walker, Func<IEnumerable<Window>>? outlineWindows = null)
     {
-        _inspectorRunning = true;
-        UpdateIndicator();
+        _walker = walker;
+        _outlineWindows = outlineWindows;
     }
 
-    internal RecordingState Control(string action, string? name)
+    internal RecordingState Control(string action, string? name, bool showOutline = false)
     {
         switch (action)
         {
@@ -37,16 +38,15 @@ internal sealed class WorkflowRecorder : IDisposable
                 if (name?.Length > 200) throw new ArgumentException("Recording name must not exceed 200 characters.");
                 _workflow = new RecordedWorkflow { Name = name ?? "Recorded workflow" };
                 Active = true;
-                try { UpdateIndicator(); }
-                catch { Active = false; throw; }
+                SetOutline(showOutline);
                 break;
-            case "stop": Active = false; UpdateIndicator(); break;
-            case "clear": Active = false; _workflow = null; UpdateIndicator(); break;
+            case "stop": Active = false; SetOutline(false); break;
+            case "clear": Active = false; _workflow = null; SetOutline(false); break;
             case "status": break;
             default: throw new ArgumentException("Record action must be start, stop, status or clear.");
         }
         // A copy keeps serialization on the pipe worker independent of later edits.
-        return new RecordingState { Active = Active, Workflow = _workflow == null ? null : IpcSerializer.Deserialize<RecordedWorkflow>(IpcSerializer.Serialize(_workflow)) };
+        return new RecordingState { Active = Active, Outline = _indicator != null, Workflow = _workflow == null ? null : IpcSerializer.Deserialize<RecordedWorkflow>(IpcSerializer.Serialize(_workflow)) };
     }
 
     internal WorkflowStep Prepare(string action, JsonElement data)
@@ -80,35 +80,36 @@ internal sealed class WorkflowRecorder : IDisposable
 
     internal void Commit(WorkflowStep step) => _workflow!.Steps.Add(step);
 
-    private void UpdateIndicator()
+    /// <summary>Removes the outline until the result is disposed; null when there is none.</summary>
+    internal IDisposable? HideOutline() => _indicator?.Suspend();
+
+    // Opt-in and cosmetic: the outline exists only while a recording that asked
+    // for it is active, and a failure to draw it never fails the recording.
+    private void SetOutline(bool show)
     {
-        if (_indicator != null && !_indicator.Dispatcher.CheckAccess())
+        try
         {
-            if (!_indicator.Dispatcher.HasShutdownStarted) _indicator.Dispatcher.BeginInvoke(new Action(UpdateIndicator));
-            return;
+            if (!show)
+            {
+                Interlocked.Exchange(ref _indicator, null)?.Dispose();
+                return;
+            }
+            if (_indicator != null) return;
+            var indicator = new RecordingIndicator(message => System.Diagnostics.Trace.WriteLine(message), Colors.Orange, _outlineWindows);
+            indicator.Start();
+            _indicator = indicator;
         }
-
-        if (!_inspectorRunning && !Active)
+        catch (Exception ex)
         {
-            _indicator?.Dispose();
-            _indicator = null;
-            return;
+            System.Diagnostics.Trace.WriteLine("Recording outline unavailable: " + ex.Message);
         }
-
-        var color = Active ? Colors.Orange : Colors.Red;
-        if (_indicator == null)
-        {
-            _indicator = new RecordingIndicator(message => System.Diagnostics.Trace.WriteLine(message), color);
-            _indicator.Start();
-        }
-        else _indicator.SetColor(color);
     }
 
+    // Inspector shutdown may call this from a pipe worker; the indicator
+    // marshals its own cleanup to the UI thread.
     public void Dispose()
     {
         Active = false;
-        _inspectorRunning = false;
-        _indicator?.Dispose();
-        _indicator = null;
+        Interlocked.Exchange(ref _indicator, null)?.Dispose();
     }
 }

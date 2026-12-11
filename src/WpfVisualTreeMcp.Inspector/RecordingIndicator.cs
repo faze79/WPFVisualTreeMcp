@@ -12,17 +12,16 @@ using System.Windows.Threading;
 
 namespace WpfVisualTreeMcp.Inspector;
 
-/// <summary>Marks the window template's outer WPF surface during inspection.</summary>
+/// <summary>Marks the window template's outer WPF surface while an opt-in recording outline is active.</summary>
 internal sealed class RecordingIndicator : IDisposable
 {
     private readonly Action<string> _warn;
     private readonly Func<IEnumerable<Window>> _windows;
     private readonly Dictionary<Window, RecordingAdorner> _adorners = new();
     private readonly DispatcherTimer _timer;
-    private Pen _outline;
+    private readonly Pen _outline;
     private int _disposed;
-
-    internal Dispatcher Dispatcher => _timer.Dispatcher;
+    private int _suspended;
 
     internal RecordingIndicator(Action<string> warn, Color color, Func<IEnumerable<Window>>? windows = null)
     {
@@ -42,19 +41,42 @@ internal sealed class RecordingIndicator : IDisposable
         _timer.Start();
     }
 
-    internal void SetColor(Color color)
+    /// <summary>
+    /// Takes the outline out of the visual tree until the result is disposed, so a
+    /// rendered capture shows the application alone. UI thread only.
+    /// </summary>
+    internal IDisposable Suspend()
     {
-        if (((SolidColorBrush)_outline.Brush).Color == color) return;
-        _outline = new Pen(new SolidColorBrush(color), 3);
-        _outline.Freeze();
-        foreach (var adorner in _adorners.Values) adorner.SetOutline(_outline);
+        _suspended++;
+        RemoveAdorners();
+        return new Suspension(this);
+    }
+
+    private void RemoveAdorners()
+    {
+        foreach (var adorner in _adorners.Values) adorner.Dispose();
+        _adorners.Clear();
+    }
+
+    private sealed class Suspension : IDisposable
+    {
+        private RecordingIndicator? _owner;
+        internal Suspension(RecordingIndicator owner) => _owner = owner;
+
+        public void Dispose()
+        {
+            var owner = Interlocked.Exchange(ref _owner, null);
+            if (owner == null) return;
+            owner._suspended--;
+            owner.Refresh();
+        }
     }
 
     private void OnTick(object? sender, EventArgs args) => Refresh();
 
     internal void Refresh()
     {
-        if (_disposed != 0) return;
+        if (_disposed != 0 || _suspended > 0) return;
         try
         {
             var current = new HashSet<Window>(_windows().Where(IsRecordingWindow));
@@ -125,8 +147,7 @@ internal sealed class RecordingIndicator : IDisposable
         {
             _timer.Stop();
             _timer.Tick -= OnTick;
-            foreach (var adorner in _adorners.Values) adorner.Dispose();
-            _adorners.Clear();
+            RemoveAdorners();
         }
         // Inspector shutdown may run on a pipe worker rather than the UI thread.
         if (_timer.Dispatcher.CheckAccess()) Detach();
@@ -135,7 +156,7 @@ internal sealed class RecordingIndicator : IDisposable
 
     internal sealed class RecordingAdorner : Adorner, IDisposable
     {
-        private Pen _outline;
+        private readonly Pen _outline;
         internal AdornerLayer Layer { get; }
 
         internal RecordingAdorner(UIElement content, AdornerLayer layer, Pen outline) : base(content)
@@ -145,12 +166,6 @@ internal sealed class RecordingIndicator : IDisposable
             IsHitTestVisible = false;
             Focusable = false;
             UseLayoutRounding = true;
-        }
-
-        internal void SetOutline(Pen outline)
-        {
-            _outline = outline;
-            InvalidateVisual();
         }
 
         protected override void OnRender(DrawingContext drawingContext)

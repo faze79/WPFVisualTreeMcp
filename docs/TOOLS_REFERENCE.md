@@ -85,12 +85,22 @@ CLI replay and assertions return exit code 1 on failure. `get-recording --out`
 requires a new file; `export-test --out` requires a new or empty directory.
 Without `--out`, export returns the file-name/content map as JSON.
 
-When Inspector starts (injected or self-hosted), a non-interactive red outline
-marks WPF windows on its UI Dispatcher. It turns orange while recording and red
-again on stop or clear. The outline remains after a client detaches and is removed
-when Inspector stops. It covers custom WPF title bars, but not native title bars,
-nonactivating helper windows or templates without an adorner decorator. It is
-excluded from Inspector tree traversal.
+#### Recording outline (opt-in)
+
+`wpf_record(action="start", show_outline=true)` (CLI: `record start --outline`,
+SDK: `StartRecordingAsync(name, showOutline: true)`) draws a non-interactive
+orange outline on the app's WPF windows as a reminder not to touch the mouse or
+keyboard while physical input is being recorded. It is off by default: without
+the option the application's appearance is never changed. The outline is removed
+on `stop`, `clear` or when the Inspector stops, and the returned state reports it
+as `outline`. Requesting it from an older Inspector fails before recording starts.
+
+The outline covers custom WPF title bars, but not native title bars,
+nonactivating helper windows or window templates without an adorner decorator;
+it never alters the application's templates. It is excluded from tree traversal,
+searches and snapshots, and is hidden while `render`/full-content screenshots are
+taken. `screen` mode copies desktop pixels, so it shows the outline. If the
+outline cannot be drawn the recording still starts.
 
 ## Screenshots
 

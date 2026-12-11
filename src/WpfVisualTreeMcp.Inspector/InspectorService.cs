@@ -31,7 +31,7 @@ public partial class InspectorService : IDisposable
     private readonly ControlInteractor _interactor;
     private readonly System.Threading.SemaphoreSlim _interactionGate = new(1, 1);
     private readonly System.Threading.CancellationTokenSource _inputShutdown = new();
-    private volatile bool _isRunning;
+    private bool _isRunning;
     private bool _disposed;
 
     private static readonly object _initLock = new();
@@ -198,7 +198,6 @@ public partial class InspectorService : IDisposable
         if (_isRunning) return;
         _isRunning = true;
         _ipcServer.Start();
-        OnAttached();
     }
 
     public void Stop()
@@ -342,7 +341,7 @@ public partial class InspectorService : IDisposable
     {
         return requestType switch
         {
-            "GetCapabilities" => new GetCapabilitiesResponse { CoordinatePointerInput = true, AutomationIdTargeting = true, AutomationIdOptionalResolution = true, AdvancedAutomation = true, PropertySubscriptions = true },
+            "GetCapabilities" => new GetCapabilitiesResponse { CoordinatePointerInput = true, AutomationIdTargeting = true, AutomationIdOptionalResolution = true, AdvancedAutomation = true, PropertySubscriptions = true, RecordingOutline = true },
             "ResolveAutomationId" => HandleResolveAutomationId(data),
             "Record" => HandleRecord(data),
             "AssertElement" => HandleAssertElement(data),
@@ -377,19 +376,6 @@ public partial class InspectorService : IDisposable
             "SendKeys" => HandleSendKeys(data),
             _ => new GetVisualTreeResponse { Success = false, Error = $"Unknown request: {requestType}" }
         };
-    }
-
-    // Injection and self-hosting both enter here after the Inspector starts.
-    private void OnAttached()
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.HasShutdownStarted) return;
-        if (!dispatcher.CheckAccess())
-        {
-            dispatcher.BeginInvoke(new Action(OnAttached));
-            return;
-        }
-        if (_isRunning) _recorder.ShowInspectionOutline();
     }
 
     private IpcResponse HandleReport(JsonElement data)
@@ -1208,6 +1194,9 @@ public partial class InspectorService : IDisposable
 
             if (request?.FullContent == true && mode == "screen")
                 throw new ArgumentException("Full-content capture is supported by render mode only.");
+            // Rendered captures show the application, not the opt-in recording outline.
+            // Screen mode copies desktop pixels as they are, outline included.
+            using var hiddenOutline = mode == "screen" ? null : _recorder.HideOutline();
             var (base64, width, height) = request?.FullContent == true
                 ? screenshotCapture.CaptureFullContent(element, maxWidth, maxHeight, captureToken)
                 : mode == "screen"

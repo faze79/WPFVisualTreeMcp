@@ -142,23 +142,40 @@ public class RecordingIndicatorTests
     });
 
     [Fact]
-    public Task Inspector_outline_turns_orange_for_recording_and_returns_to_red_on_stop_or_clear() => DiagnosticReporterTests.OnSta(() =>
+    public Task Recording_leaves_the_application_unmarked_unless_the_outline_is_requested() => DiagnosticReporterTests.OnSta(() =>
     {
         var window = NewWindow();
-        using var recorder = new WorkflowRecorder(new TreeWalker());
+        using var recorder = new WorkflowRecorder(new TreeWalker(), () => new[] { window });
         try
         {
             window.Show(); window.UpdateLayout();
-            recorder.ShowInspectionOutline(); window.UpdateLayout();
-            var outline = FindOutline(window)!;
-            AssertBorder(outline, Colors.Red);
+            FindOutline(window).Should().BeNull("an idle Inspector never changes the application's appearance");
+            recorder.Control("start", null).Outline.Should().BeFalse();
+            window.UpdateLayout();
+            FindOutline(window).Should().BeNull("the outline is opt-in");
+            recorder.Control("status", null).Outline.Should().BeFalse();
+            recorder.Control("clear", null);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task Requested_outline_is_orange_while_recording_and_removed_on_stop_or_clear() => DiagnosticReporterTests.OnSta(() =>
+    {
+        var window = NewWindow();
+        using var recorder = new WorkflowRecorder(new TreeWalker(), () => new[] { window });
+        try
+        {
+            window.Show(); window.UpdateLayout();
             foreach (var end in new[] { "stop", "clear" })
             {
-                recorder.Control("start", null); window.UpdateLayout();
-                FindOutline(window).Should().BeSameAs(outline);
-                AssertBorder(outline, Colors.Orange);
-                recorder.Control(end, null); window.UpdateLayout();
-                AssertBorder(outline, Colors.Red);
+                recorder.Control("start", null, showOutline: true).Outline.Should().BeTrue();
+                window.UpdateLayout();
+                AssertBorder(FindOutline(window)!, Colors.Orange);
+                recorder.Control("status", null).Outline.Should().BeTrue("status does not change the outline");
+                FindOutline(window).Should().NotBeNull();
+                recorder.Control(end, null).Outline.Should().BeFalse();
+                FindOutline(window).Should().BeNull();
                 recorder.Control("clear", null);
             }
         }
@@ -166,28 +183,71 @@ public class RecordingIndicatorTests
     });
 
     [Fact]
-    public Task Inspector_shutdown_removes_the_outline_and_restart_restores_it() => DiagnosticReporterTests.OnSta(() =>
+    public Task Inspector_shutdown_from_a_worker_removes_the_outline() => DiagnosticReporterTests.OnSta(() =>
     {
         var window = NewWindow();
-        using var recorder = new WorkflowRecorder(new TreeWalker());
+        using var recorder = new WorkflowRecorder(new TreeWalker(), () => new[] { window });
         try
         {
             window.Show(); window.UpdateLayout();
-            recorder.ShowInspectionOutline(); window.UpdateLayout();
-            var outline = FindOutline(window)!;
-            recorder.ShowInspectionOutline();
-            FindOutline(window).Should().BeSameAs(outline);
-            recorder.Control("start", null); window.UpdateLayout();
-            AssertBorder(outline, Colors.Orange);
+            recorder.Control("start", null, showOutline: true); window.UpdateLayout();
+            FindOutline(window).Should().NotBeNull();
             Task.Run(() => { recorder.Dispose(); recorder.Dispose(); }).GetAwaiter().GetResult();
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             FindOutline(window).Should().BeNull();
             recorder.Active.Should().BeFalse();
-            recorder.ShowInspectionOutline(); window.UpdateLayout();
-            AssertBorder(FindOutline(window)!, Colors.Red);
         }
         finally { window.Close(); }
     });
+
+    [Fact]
+    public Task Hidden_outline_is_absent_from_rendered_captures_and_returns_afterwards() => DiagnosticReporterTests.OnSta(() =>
+    {
+        var window = NewWindow();
+        using var recorder = new WorkflowRecorder(new TreeWalker(), () => new[] { window });
+        try
+        {
+            window.Show(); window.UpdateLayout();
+            recorder.HideOutline().Should().BeNull("there is nothing to hide without an outline");
+            recorder.Control("start", null, showOutline: true); window.UpdateLayout();
+            var surface = (FrameworkElement)FindOutline(window)!.AdornedElement;
+            var capture = new ScreenshotCapture();
+            var marked = capture.CaptureElement(window, 1920, 1080).base64;
+
+            string clean, nested;
+            using (recorder.HideOutline())
+            {
+                FindOutline(window).Should().BeNull();
+                clean = capture.CaptureElement(window, 1920, 1080).base64;
+                using (recorder.HideOutline()) nested = capture.CaptureElement(window, 1920, 1080).base64;
+                FindOutline(window).Should().BeNull("an inner capture must not restore the outline early");
+            }
+            clean.Should().NotBe(marked, "the outline is part of the window's pixels while shown");
+            nested.Should().Be(clean);
+
+            window.UpdateLayout();
+            var restored = FindOutline(window)!;
+            restored.Should().NotBeNull();
+            restored.AdornedElement.Should().BeSameAs(surface);
+            AssertBorder(restored, Colors.Orange);
+
+            var hidden = recorder.HideOutline()!;
+            recorder.Control("stop", null);
+            hidden.Dispose(); hidden.Dispose();
+            FindOutline(window).Should().BeNull("a capture finishing after stop must not bring the outline back");
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void Outline_failure_does_not_prevent_recording()
+    {
+        using var recorder = new WorkflowRecorder(new TreeWalker(), () => throw new InvalidOperationException("no windows"));
+        var state = recorder.Control("start", "Still records", showOutline: true);
+        state.Active.Should().BeTrue();
+        state.Workflow!.Name.Should().Be("Still records");
+        recorder.Control("clear", null).Active.Should().BeFalse();
+    }
 
     private static Window NewWindow() => new() { Title = "Recording outline test", Width = 320, Height = 240,
         Left = 40, Top = 40, ShowActivated = false, ShowInTaskbar = false, Content = new TextBox { Name = "Editor" } };
